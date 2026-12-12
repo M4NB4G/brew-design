@@ -358,8 +358,12 @@ cached values are pinned by the golden-master tests.
     was refused by the browser (storage full, site data switched off), a
     notice stays under the header, "Changes are not being saved in this
     browser. Export the recipe to keep a copy.", with an Export button that
-    downloads the recipe on screen as the header's Export does; it goes at
-    the next of those saves the browser keeps. The recipe is saved as the
+    downloads the recipe on screen as the header's Export does. The page
+    stores two documents, the recipe and the brewery (its figures and My
+    ingredients): the notice shows while the latest save of either was
+    refused, and goes only when the latest save of the recipe and of the
+    brewery were both kept; a kept save of one does not clear it while the
+    other's latest save was refused. The recipe is saved as the
     page opens, so a browser refusing writes shows it from the start; each
     tab reports its own saves only, and the brewery banner's "Not now" is
     not one of them. A refused save writes nothing, so the last kept copy

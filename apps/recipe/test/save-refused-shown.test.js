@@ -35,15 +35,16 @@ const NOTICE = 'Changes are not being saved in this browser. Export the recipe t
 // --- The browser's storage ---------------------------------------------------
 // A key-value store whose writes the browser can refuse. `refusing` refuses
 // every write (setItem and removeItem throw, as a full or blocked storage
-// does); reads go on working. `off` is storage that cannot be reached at all
-// (window.localStorage itself throws).
+// does); `refusingKeys` refuses the writes of the documents under those keys
+// only (one document refused, the other kept); reads go on working. `off` is
+// storage that cannot be reached at all (window.localStorage itself throws).
 
 const realStorage = Object.getOwnPropertyDescriptor(window, 'localStorage');
 let store; // { map, refusing, writes }
 
 function makeStore(entries = {}) {
   const map = new Map(Object.entries(entries));
-  const s = { map, refusing: false, writes: 0 };
+  const s = { map, refusing: false, refusingKeys: new Set(), writes: 0 };
   const refuse = () => {
     const e = new Error('The quota has been exceeded.');
     e.name = 'QuotaExceededError';
@@ -52,12 +53,12 @@ function makeStore(entries = {}) {
   s.storage = {
     getItem: (k) => (map.has(k) ? map.get(k) : null),
     setItem: (k, v) => {
-      if (s.refusing) refuse();
+      if (s.refusing || s.refusingKeys.has(k)) refuse();
       s.writes += 1;
       map.set(k, String(v));
     },
     removeItem: (k) => {
-      if (s.refusing) refuse();
+      if (s.refusing || s.refusingKeys.has(k)) refuse();
       s.writes += 1;
       map.delete(k);
     },
@@ -297,8 +298,10 @@ describe('A save the browser refuses is shown', () => {
     expect(JSON.parse(storedRecipe()).recipe.name).toBe('Kept Pale');
     expect(noticeShown()).toBe(false);
 
-    // The latest save decides: a refused brewery save after a kept recipe
-    // save shows it; a kept recipe save after it clears it.
+    // A refused brewery save after a kept recipe save shows it; a kept
+    // recipe save after it leaves it, the brewery's latest save being
+    // refused (SW-S2, in place of SR-S2's "the latest save decides"); the
+    // next kept brewery save clears it.
     click(button('Options'));
     store.refusing = true;
     type('Boil time (min)', 75);
@@ -306,6 +309,9 @@ describe('A save the browser refuses is shown', () => {
     store.refusing = false;
     click(button('Recipe'));
     nameRecipe('Kept Pale II');
+    expect(noticeShown()).toBe(true);
+    click(button('Options'));
+    type('Boil time (min)', 70);
     expect(noticeShown()).toBe(false);
   });
 
@@ -362,7 +368,8 @@ describe('A save the browser refuses is shown', () => {
     store.refusing = false;
     click(button('Recipe'));
     nameRecipe('Kept Pale II');
-    expect(noticeShown()).toBe(false);
+    // The brewery's latest save was refused, so the notice stays (SW-S2).
+    expect(noticeShown()).toBe(true);
     click(button('Export', host.querySelector('header')));
     expect(await downloads.at(-1).blob.text()).toBe(storedRecipe());
     expect(Object.keys(JSON.parse(storedRecipe()))).toEqual(['version', 'recipe', 'mode', 'proGravityUnit', 'temperatureUnit', 'proVolumeUnit', 'proMaltUnit']);
@@ -381,5 +388,106 @@ describe('A save the browser refuses is shown', () => {
     // A refused recipe save after it is shown as any other.
     nameRecipe('Refused Pale');
     expect(noticeShown()).toBe(true);
+  });
+});
+
+// Scenarios for "The save warning stays until the recipe and the brewery are
+// both kept" (docs/items/save-warning-each-document.md, SW-S1 to SW-S3,
+// decision SW-Q1). The page stores two documents, the recipe and the brewery
+// (its figures and My ingredients); the warning shows while the latest save
+// of either was refused, and a kept save of one does not clear it while the
+// other's latest save was refused. The browser here refuses one document's
+// writes and keeps the other's.
+describe('The save warning stays until the recipe and the brewery are both kept', () => {
+  // SW-S2: the recipe refused, the brewery kept.
+  it('a refused recipe save is not cleared by a kept brewery save', () => {
+    mount();
+    expect(noticeShown()).toBe(false);
+
+    // The browser refuses the recipe's writes only; the brewer edits the recipe.
+    store.refusingKeys.add(STORAGE_KEY);
+    nameRecipe('Unsaved Pale');
+    expect(noticeShown()).toBe(true);
+
+    // A brewery figure, kept: the recipe is still not stored, the warning stays.
+    click(button('Options'));
+    type('Boil time (min)', 75);
+    expect(JSON.parse(store.map.get(BREWERY_KEY)).brewery.boilTimeMin).toBe(75);
+    expect(noticeShown()).toBe(true);
+
+    // "Forget my brewery figures" with nothing in My ingredients removes the
+    // brewery document, which needs no space: kept, and the warning stays.
+    click(button('Forget my brewery figures'));
+    expect(store.map.has(BREWERY_KEY)).toBe(false);
+    expect(noticeShown()).toBe(true);
+    expect(JSON.parse(storedRecipe()).recipe.name).not.toBe('Unsaved Pale');
+  });
+
+  // SW-S2: the brewery refused, the recipe kept.
+  it('a refused brewery save is not cleared by a kept recipe save', () => {
+    mount();
+    // The browser refuses the brewery's writes only; the brewer changes a brewery figure.
+    store.refusingKeys.add(BREWERY_KEY);
+    click(button('Options'));
+    type('Boil time (min)', 75);
+    expect(store.map.has(BREWERY_KEY)).toBe(false);
+    expect(noticeShown()).toBe(true);
+
+    // A recipe edit, kept: the brewery's figure is still not stored, the warning stays.
+    click(button('Recipe'));
+    nameRecipe('Kept Pale');
+    expect(JSON.parse(storedRecipe()).recipe.name).toBe('Kept Pale');
+    expect(noticeShown()).toBe(true);
+
+    // One of My ingredients refused, then a recipe edit kept: still shown.
+    typeHousePale();
+    saveHousePaleToMyIngredients();
+    expect(host.textContent).toMatch(/House Pale could not be kept/);
+    nameRecipe('Kept Pale II');
+    expect(noticeShown()).toBe(true);
+  });
+
+  // SW-S1, SW-S2: the warning goes only when the latest save of each was kept.
+  it('the warning goes once both latest saves are kept', () => {
+    mount();
+    // Both refused: a recipe edit and a brewery figure.
+    store.refusing = true;
+    nameRecipe('Unsaved Pale');
+    click(button('Options'));
+    type('Boil time (min)', 75);
+    expect(noticeShown()).toBe(true);
+
+    // The recipe kept again, the brewery still refused: shown.
+    store.refusing = false;
+    store.refusingKeys.add(BREWERY_KEY);
+    click(button('Recipe'));
+    nameRecipe('Kept Pale');
+    expect(JSON.parse(storedRecipe()).recipe.name).toBe('Kept Pale');
+    expect(noticeShown()).toBe(true);
+
+    // The brewery kept too: both latest saves kept, the warning goes.
+    store.refusingKeys.clear();
+    click(button('Options'));
+    type('Boil time (min)', 70);
+    expect(JSON.parse(store.map.get(BREWERY_KEY)).brewery.boilTimeMin).toBe(70);
+    expect(noticeShown()).toBe(false);
+
+    // The other order: the brewery kept first, then the recipe.
+    store.refusing = true;
+    type('Boil time (min)', 75);
+    click(button('Recipe'));
+    nameRecipe('Unsaved Pale');
+    expect(noticeShown()).toBe(true);
+    store.refusing = false;
+    store.refusingKeys.add(STORAGE_KEY);
+    click(button('Options'));
+    type('Boil time (min)', 80);
+    expect(JSON.parse(store.map.get(BREWERY_KEY)).brewery.boilTimeMin).toBe(80);
+    expect(noticeShown()).toBe(true);
+    store.refusingKeys.clear();
+    click(button('Recipe'));
+    nameRecipe('Kept Pale II');
+    expect(JSON.parse(storedRecipe()).recipe.name).toBe('Kept Pale II');
+    expect(noticeShown()).toBe(false);
   });
 });

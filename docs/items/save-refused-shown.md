@@ -24,7 +24,9 @@ My ingredients already says when one is not kept (MI-S8).
   copy." with an Export button that downloads the recipe on screen as the
   header's Export does.
 - **SR-S2** The notice stays while the latest of those saves was refused, and
-  goes at the next one the browser keeps.
+  goes at the next one the browser keeps. *Replaced by SW-S2
+  (`docs/items/save-warning-each-document.md`, 2026-12-12): it goes only
+  when the latest save of the recipe and of the brewery were both kept.*
 - **SR-S3** Opening the app is otherwise unchanged: a saved recipe that
   cannot be read, or storage that cannot be read, still opens a new recipe
   (rule 17). The page saves the recipe as it opens, so a browser that refuses

@@ -126,16 +126,21 @@ export default function App() {
   // The Cost card's figures (cost of a batch): read by no other figure.
   const cost = useMemo(() => computeCost(recipe), [recipe]);
 
-  // A save the browser refuses is shown (SR-S1, SR-S2): whether the latest
-  // save of the recipe, the brewery's figures or My ingredients was refused.
-  // Each of those saves sets it from its own result; "Not now" does not (SR-S4).
-  const [saveRefused, setSaveRefused] = useState(false);
+  // A save the browser refuses is shown (SR-S1; SW-S1, SW-S2): one record per
+  // stored document, whether the latest save of the recipe was refused, and
+  // whether the latest save of the brewery (its figures or My ingredients)
+  // was. The notice shows while either is; a kept save of one leaves the
+  // other's as it was. Each save sets its own document's record from its
+  // result; "Not now" sets neither (SR-S4).
+  const [recipeSaveRefused, setRecipeSaveRefused] = useState(false);
+  const [brewerySaveRefused, setBrewerySaveRefused] = useState(false);
+  const saveRefused = recipeSaveRefused || brewerySaveRefused;
 
   // Autosave on every change (scope table P6: synchronous, no debounce); it
   // runs as the page opens too, so a browser refusing writes shows it at once (SR-S3).
   useEffect(() => {
     const kept = savePersisted(browserStorage(), { recipe, mode, proGravityUnit, temperatureUnit, proVolumeUnit, proMaltUnit });
-    setSaveRefused(!kept);
+    setRecipeSaveRefused(!kept);
   }, [recipe, mode, proGravityUnit, temperatureUnit, proVolumeUnit, proMaltUnit]);
 
   // A refusal message lasts until the next action: an edit, or a header action below.
@@ -220,7 +225,7 @@ export default function App() {
     const dismissed = bannerDismissalAfter(next, bannerDismissed);
     if (dismissed !== bannerDismissed) dismissBanner(dismissed);
     const kept = saveBrewery(browserStorage(), next);
-    setSaveRefused(!kept);
+    setBrewerySaveRefused(!kept);
     setBrewery(kept ? next : { ...next, ingredients: brewery.ingredients });
     return kept;
   };
@@ -244,7 +249,7 @@ export default function App() {
     )
       return;
     const cleared = clearBrewery(browserStorage(), brewery);
-    setSaveRefused(!cleared.kept);
+    setBrewerySaveRefused(!cleared.kept);
     setBrewery(cleared.brewery);
   };
 
@@ -267,10 +272,10 @@ export default function App() {
     const base = stored.brewery ?? brewery;
     const next = { ...base, ingredients: withMyIngredient(base.ingredients, field, offer.entry) };
     if (stored.status === 'unavailable' || !saveBrewery(storage, next)) {
-      setSaveRefused(true);
+      setBrewerySaveRefused(true);
       return { kept: false, message: `${name} could not be kept: this browser is not keeping this site's data, so it is not in My ingredients.` };
     }
-    setSaveRefused(false);
+    setBrewerySaveRefused(false);
     setBrewery(next);
     return { kept: true, message: `Saved to My ingredients.` };
   };
