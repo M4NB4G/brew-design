@@ -137,3 +137,9 @@ Choices the sentences did not make, as claims for the inspector:
 - **Inspection.** PASS on the first round (Opus 5.5, 2026-12-12); no FAIL
   rounds. The inspector confirmed the reading of the two amended scenarios
   (SW-S2 replacing SR-S2's "the latest save decides").
+  Batch review (R2-B1) confirmed two findings in the test file, fixed in
+  "A refused save of My ingredients keeps the warning after a kept recipe
+  save" (Tier D, advisor confirmed): no scenario could tell which record a
+  refused My ingredients save sets (a new scenario, shown to fail on both of
+  the reviewer's mutations), and the header comment still gave SR-S2's
+  wording (now SW-S2's).

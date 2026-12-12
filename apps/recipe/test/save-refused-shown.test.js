@@ -5,8 +5,10 @@
 // (docs/items/save-refused-shown.md, SR-S1 to SR-S4, decisions SR-Q1, SR-Q2
 // and SP). The recipe, the brewery's figures and My ingredients are saved to
 // the browser as the brewer works; when the browser refuses one of those
-// saves, a notice stays on the page with an Export button, until the next
-// save it keeps. The app is drawn whole, in jsdom, over a stand-in for the
+// saves, a notice stays on the page with an Export button, and goes only when
+// the latest save of the recipe and of the brewery were both kept (SW-S2,
+// docs/items/save-warning-each-document.md, in place of SR-S2's "until the
+// next save it keeps"). The app is drawn whole, in jsdom, over a stand-in for the
 // browser's storage whose writes can be refused (storage full, site data
 // switched off, a private window), as a browser refuses them: by throwing.
 //
@@ -445,6 +447,34 @@ describe('The save warning stays until the recipe and the brewery are both kept'
     expect(host.textContent).toMatch(/House Pale could not be kept/);
     nameRecipe('Kept Pale II');
     expect(noticeShown()).toBe(true);
+  });
+
+  // SW-S1, SW-S2: one of My ingredients is a brewery save. Refused first,
+  // while nothing else is refused, it is the brewery's latest save, so a kept
+  // recipe edit after it leaves the warning; kept, it clears it.
+  it('a refused My ingredients save is not cleared by a kept recipe save', () => {
+    mount();
+    // The browser refuses the brewery's writes only; the recipe's are kept.
+    store.refusingKeys.add(BREWERY_KEY);
+    typeHousePale();
+    expect(noticeShown()).toBe(false);
+
+    // One of My ingredients refused: its own line says so, and the warning shows.
+    saveHousePaleToMyIngredients();
+    expect(host.textContent).toMatch(/House Pale could not be kept/);
+    expect(store.map.has(BREWERY_KEY)).toBe(false);
+    expect(noticeShown()).toBe(true);
+
+    // A recipe edit, kept: My ingredients are still not stored, the warning stays.
+    nameRecipe('Kept Pale');
+    expect(JSON.parse(storedRecipe()).recipe.name).toBe('Kept Pale');
+    expect(noticeShown()).toBe(true);
+
+    // The brewery kept again: saving it once more is kept, and the warning goes.
+    store.refusingKeys.clear();
+    saveHousePaleToMyIngredients();
+    expect(JSON.parse(store.map.get(BREWERY_KEY)).brewery.ingredients.malts.map((m) => m.name)).toEqual(['House Pale']);
+    expect(noticeShown()).toBe(false);
   });
 
   // SW-S1, SW-S2: the warning goes only when the latest save of each was kept.
