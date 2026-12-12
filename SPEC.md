@@ -203,6 +203,10 @@ cached values are pinned by the golden-master tests.
     them, "Undo solve" restores the weights only, and the Home/Pro scale
     multiplies them. The salts follow the style's mineral targets; its
     alkalinity and residual alkalinity show as targets beside the profile.
+    With pickling lime raising the alkalinity, the lime recommended brings
+    the predicted residual alkalinity to the style's, counting the calcium
+    the lime adds; calcium may then finish above the style's target, shown
+    as it is (`docs/items/lime-counts-its-calcium.md`).
     With the hot-liquor tank treated and the acid going into the mash, the
     salts stay in the tank as before, the acid recommended is dosed for the
     recipe's mash water, the predicted profile and mash pH are

@@ -104,6 +104,22 @@ describe('kettle salts when the acid drops the raising salt (S17 item 2)', () =>
   it('KA-S1, KA-S2: with pickling lime as the raising salt, none in the kettle while the acid aims, as before at 6.0', () => {
     // Before the change (recorded 2026-10-14): 0.2003000560408912 g of lime in
     // the kettle at 5.4, 0.11445717488050927 g at 6.0; the other three as above.
+    // Since lime counts its own calcium (docs/items/lime-counts-its-calcium.md,
+    // LC-S4) the lime at 6.0 is 0.1602 g (0.1145 g before), by hand:
+    //   the amber ale's water before the lime (example water, the style's
+    //   Ca 90, Mg 15, SO4 110, Cl 90, RA 0): calcium chloride takes chloride
+    //   20 -> 90, Ca + 72 x 70/127.4 = 39.5604; Epsom Mg 2 -> 15, SO4 51.5;
+    //   gypsum SO4 51.5 -> 110, Ca + 61.5 x 58.5/147.4 = 24.4081;
+    //   Ca 8 + 39.5604 + 24.4081 = 71.9685, Mg 15, alkalinity 50.
+    //   RA now 50 - 71.9685/1.4 - 15/1.7 = 50 - 51.4061 - 8.8235 = -10.2296;
+    //   shortfall to RA 0: 10.2296.
+    //   Net RA per g/gal of lime: 357.5 - 142.9/1.4 = 255.4286;
+    //   lime 10.2296 / 255.4286 = 0.0400488 g/gal (10.2296 / 357.5 =
+    //   0.0286143 before).
+    //   Kettle: the pre-boil 7 gal less the mash's 4 gal at 75 % efficiency
+    //   reaching it = 7 - 3 = 4 gal of lime's worth (as calcium chloride's
+    //   2.1978 g = 4 x 70/127.4 and Epsom's 2.0 g = 4 x 13/26 above);
+    //   4 x 0.0400488 = 0.160195 g (4 x 0.0286143 = 0.114457 before).
     const at = (target) => {
       const r = amberAle({ target, raiseAlkSource: 'pickling_lime' });
       return computeWater(r.water, r);
@@ -111,7 +127,7 @@ describe('kettle salts when the acid drops the raising salt (S17 item 2)', () =>
     const aims = at(5.4);
     expect(aims.acid.aimedAt).toBe('target');
     expect(kettleSalt(aims, 'pickling_lime')).toBe(0);
-    expect(kettleSalt(at(6.0), 'pickling_lime')).toBeCloseTo(0.11445717488050927, 12);
+    expect(kettleSalt(at(6.0), 'pickling_lime')).toBeCloseTo(0.160195, 6);
     for (const w of [aims, at(6.0)]) {
       expect(w.kettle.salts.map((s) => s.key)).toEqual(['calcium_chloride', 'epsom', 'gypsum', 'pickling_lime']);
       expect(kettleSalt(w, 'calcium_chloride')).toBeCloseTo(2.197802197802198, 12);

@@ -243,11 +243,18 @@ describe('solveAdditions — fully traced single-step hand-calculations', () => 
     // Source: Ca=50, Mg=5 (at sanity floors), Alk=50 — no mineral deficits.
     // Target: Ca=50, Mg=5, Alk=200. RA chosen so alkForTargetRA = 200 exactly.
     //   RA = 200 - 50/1.4 - 5/1.7 = 161.345
-    // alkDelta = 200 - 50 = 150 → raise by 150 ppm CaCO3 with Ca(OH)2.
+    // RA now = 50 - 50/1.4 - 5/1.7 = 50 - 35.714 - 2.941 = 11.345
+    // RA shortfall = 161.345 - 11.345 = 150 (= alkDelta, 200 - 50).
     // Volume: 1 gallon
     //
-    // alk_per_g_gal (lime) = 357.5 ppm CaCO3 directly (no HCO3 conversion)
-    // grams = 150 / 357.5 × 1 = 0.41958 g
+    // Lime adds Ca as well as alkalinity, and Ca lowers RA (Kolbach), so each
+    // g/gal raises RA by 357.5 - 142.9/1.4 = 357.5 - 102.0714 = 255.4286
+    // (docs/items/lime-counts-its-calcium.md, LC-S1).
+    // grams = 150 / 255.4286 × 1 = 0.58725 g   (0.41958 g before, 150 / 357.5,
+    //   which left RA at 161.345 - 0.41958 × 142.9/1.4 = 118.5)
+    // After: Ca = 50 + 142.9 × 0.58725 = 50 + 83.918 = 133.918
+    //        Alk = 50 + 357.5 × 0.58725 = 50 + 209.941 = 259.941
+    //        RA = 259.941 - 133.918/1.4 - 5/1.7 = 259.941 - 95.656 - 2.941 = 161.344
     const RA = 200 - 50 / 1.4 - 5 / 1.7;
     const r = solveAdditions({
       source: { Ca: 50, Mg: 5, Na: 0, SO4: 0, Cl: 0, Alkalinity: 50, pH: 7 },
@@ -257,8 +264,10 @@ describe('solveAdditions — fully traced single-step hand-calculations', () => 
     });
     const lime = r.additions.find((a) => a.salt === 'pickling_lime');
     expect(lime).toBeDefined();
-    expect(lime.grams).toBeCloseTo(150 / 357.5, 4);
-    expect(lime.grams).toBeCloseTo(0.4196, 3);
+    expect(lime.grams).toBeCloseTo(0.58725, 4);
+    expect(r.finalIons.Ca).toBeCloseTo(133.918, 2);
+    expect(r.finalIons.Alk).toBeCloseTo(259.941, 2);
+    expect(r.finalIons.Alk - r.finalIons.Ca / 1.4 - r.finalIons.Mg / 1.7).toBeCloseTo(RA, 2);
   });
 });
 

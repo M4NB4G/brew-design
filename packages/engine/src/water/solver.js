@@ -14,6 +14,8 @@
 //        - source > alkForTargetRA: dose acid
 //        - source < alkForTargetRA: add baking soda or pickling lime
 //      Baking soda is capped so total Na stays ≤ min(100, 3 × target.Na).
+//      Pickling lime adds Ca too, so it is sized by the RA it nets per g/gal
+//      (alk − Ca/1.4); it must stay the last step that adds Ca.
 //   5. Top up remaining Cl with NaCl (Na is never actively targeted — only
 //      checked to ensure additions stay below the Na safety cap)
 //
@@ -276,7 +278,14 @@ export function solveAdditions({ source, target, volumeGallons, raiseAlkSource, 
 
   } else if (alkDelta > 5 && canUse(raiseAlkSource)) {
     if (raiseAlkSource === 'pickling_lime') {
-      const grams = gFor(alkDelta, SALT_CONTRIBUTIONS_PER_G_GAL.pickling_lime.alk_as_CaCO3);
+      // Lime adds calcium as well as alkalinity, and calcium lowers RA
+      // (Kolbach): each g/gal raises RA by alk − Ca/1.4, not by alk alone.
+      // alkDelta is the RA shortfall (target.RA − RA now), so the lime is
+      // sized from the net RA per g/gal (docs/items/lime-counts-its-calcium.md,
+      // LC-S1). Calcium may finish above its target (LC-Q1). Right only while
+      // lime is the last step that adds calcium (step 5 adds Na and Cl).
+      const lime = SALT_CONTRIBUTIONS_PER_G_GAL.pickling_lime;
+      const grams = gFor(alkDelta, lime.alk_as_CaCO3 - lime.Ca / 1.4);
       additions.push({
         salt: 'pickling_lime',
         name: SALT_CONTRIBUTIONS_PER_G_GAL.pickling_lime.name,
@@ -285,7 +294,7 @@ export function solveAdditions({ source, target, volumeGallons, raiseAlkSource, 
         reason: 'Raise alkalinity (also adds Ca²⁺)',
       });
       current.Ca  += SALT_CONTRIBUTIONS_PER_G_GAL.pickling_lime.Ca * (grams / volumeGallons);
-      current.Alk  = alkForTargetRA;
+      current.Alk += lime.alk_as_CaCO3 * (grams / volumeGallons);
 
     } else {
       // baking_soda: Na cap limits how much we can add.

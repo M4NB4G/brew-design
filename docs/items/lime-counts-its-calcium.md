@@ -1,6 +1,9 @@
 # Lime counts its own calcium — Tier A
 
-Status: agreed 2026-12-12 ("agree to all"), not started. Planned by the
+Status: landed 2026-12-12 in run R1, batch R1-B1, on branch
+claude/charming-babbage-cjrkgk, as "With pickling lime, the recommended lime
+brings the residual alkalinity to the style's target, counting the calcium
+the lime adds"; agreed 2026-12-12 ("agree to all"). Planned by the
 session that reviewed the outside review of 2026-12-11; built in run R1,
 batch R1-B1, first of its two items (docs/ROADMAP.md, Sessions).
 
@@ -89,4 +92,52 @@ soda, its figures as recorded from the unchanged code).
 
 ## Builder's notes
 
-(Filled in at commit.)
+Choices the sentences did not make, as claims for the inspector:
+
+- **The change.** In the solver's step 4 lime branch the grams are the RA
+  shortfall over the net RA per g/gal, 357.5 − 142.9/1.4 (both figures read
+  from the engine's salt table, 1.4 Kolbach's, as `ra.js` has it), and the
+  predicted alkalinity is added from the grams, as baking soda's is. The
+  shortfall is the solver's existing `alkDelta`
+  (target RA + Ca/1.4 + Mg/1.7 − alkalinity), which is the same quantity as
+  target RA − RA now. The branch still runs only when that is above 5, as
+  before. The header comment's step 4 says lime is sized by its net RA and
+  must stay the last calcium step (SP).
+- **No new number.** The change adds no literal: 1.4 is Kolbach's divisor,
+  already in the solver and `ra.js`; 357.5 and 142.9 are read from the salt
+  table, not written.
+- **LC-S3 and LC-S4 held before**, by their nature: the old code set the
+  alkalinity to the target's, which happened to equal the grams' own, so the
+  solver's profile already matched the profile worked out from its
+  additions; the new code adds alkalinity from the grams, and LC-S3 guards
+  that. LC-S4 pins baking soda's figures, and lime chosen on hard water
+  that needs acid (no lime), as recorded from the unchanged code. LC-S1 and
+  LC-S2 failed before (1.92 g against 2.69 g; calcium 111.9 against 133.8).
+- **LC-S1 also checks the profile the Water tab shows** (the one worked out
+  from the recommended salts, as the tab does) and that lime is the last
+  addition that carries calcium (SP).
+- **LC-S2's "no new message"** is checked as the solver's reasons being the
+  four they were; the app adds no line (no app file changed).
+- **Figures that moved (LC-S4)**, each re-pinned by hand in its test:
+  `solver.test.js`'s traced lime case 0.41958 g → 0.58725 g
+  (150 / 255.4286; Ca 133.918, alkalinity 259.941, RA at its target), and
+  `kettle-salts-when-acid-aims.test.js`'s lime in the kettle at 6.0,
+  0.11446 g → 0.16020 g (the amber ale's shortfall 10.2296 over 255.4286,
+  times the kettle's 4 gal of lime's worth, 7 − 0.75 × 4). No other test
+  moved. `reference-batches/batches.json` did not move: its batches carry
+  no lime (0.0 g each), and the parity test reads the profile from fixed
+  additions, not the solver. The mash's lime recommendation moves for every
+  water and style where lime is chosen and needed; no other test pins one.
+- **A historical comment left as it is:** `selectors.js`'s KA FLAG cites
+  the amber ale's kettle calcium before KA ("76.06 → 71.97") with the old
+  lime; 71.97 (no lime in the kettle while the acid aims) is unchanged, and
+  the 76.06 is a before-figure of that item. Not edited (Tier B file, not in
+  this item).
+- **SPEC.md rule 10** gains one sentence stating LC-S1 and LC-S2.
+- **Far end** (2026-12-12, built app, Chromium): RO water, Stout / Imperial
+  Stout, pickling lime, the built-in recipe. At the default target 5.4 the
+  acid aims and no lime is recommended (AA-Q7, unchanged); the target was
+  typed 5.8 so the mash reads at or below it and the raising salt follows
+  the style. The Alkalinity Raise card shows "rec 2.7 g" of lime; the
+  predicted profile Calcium 134 (tgt 100), Residual Alk +90 (tgt +90),
+  Total Alkalinity 197 (tgt 173); no console messages.
