@@ -383,14 +383,17 @@ export function exportRecipeDocument({
 
 /**
  * Write the recipe and its display settings as one JSON document under one
- * key (exportRecipeDocument). Never throws: quota, disabled storage, and
- * private mode all degrade to a no-op.
+ * key (exportRecipeDocument). Returns whether it was kept: quota, disabled
+ * storage, and private mode write nothing and return false, which the page
+ * shows (SR-S1). Never throws.
  */
 export function savePersisted(storage, state) {
   try {
     storage.setItem(STORAGE_KEY, exportRecipeDocument(state));
+    return true;
   } catch {
-    // Storage unavailable: behave as if there is none.
+    // Storage unavailable: nothing written; the caller says so.
+    return false;
   }
 }
 
@@ -577,22 +580,22 @@ export function saveBrewery(storage, brewery) {
 /**
  * "Forget my brewery figures": every figure blank, and My ingredients kept
  * (MI-Q14), read from the stored brewery (`onScreen` where none can be read).
- * With no saved ingredients the document is removed. Returns the brewery
- * after. Never throws.
+ * With no saved ingredients the document is removed. Returns { brewery, kept }:
+ * the brewery after, and whether storage kept the change (SR-S1). Never throws.
  */
 export function clearBrewery(storage, onScreen) {
   const { ingredients } = loadBrewery(storage, onScreen);
   const cleared = { ...emptyBreweryFigures(), ingredients };
   if (savedCount(cleared) > 0) {
-    saveBrewery(storage, cleared);
-    return cleared;
+    return { brewery: cleared, kept: saveBrewery(storage, cleared) };
   }
   try {
     storage.removeItem(BREWERY_KEY);
+    return { brewery: cleared, kept: true };
   } catch {
-    // Storage unavailable: nothing to clear.
+    // Storage unavailable: nothing cleared; the caller says so.
+    return { brewery: cleared, kept: false };
   }
-  return cleared;
 }
 
 // Characters Windows rejects in a file name, and control characters.

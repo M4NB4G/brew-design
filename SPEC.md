@@ -353,7 +353,17 @@ cached values are pinned by the golden-master tests.
     and upgrades included. They differ only in failure: a file that is not
     a recipe, is damaged, or carries a newer version is refused with a
     message, nothing is asked, and the recipe on screen is untouched,
-    where storage falls back silently.
+    where storage falls back silently on loading. Saving is not silent: while
+    the latest save of the recipe, the brewery's figures or My ingredients
+    was refused by the browser (storage full, site data switched off), a
+    notice stays under the header, "Changes are not being saved in this
+    browser. Export the recipe to keep a copy.", with an Export button that
+    downloads the recipe on screen as the header's Export does; it goes at
+    the next of those saves the browser keeps. The recipe is saved as the
+    page opens, so a browser refusing writes shows it from the start; each
+    tab reports its own saves only, and the brewery banner's "Not now" is
+    not one of them. A refused save writes nothing, so the last kept copy
+    stays as it was.
 16. **The ingredient list is the owner's workbook.** `apps/recipe/src/ingredients.json`
     is generated from `data/Brew Design Ingredients.xlsx` by the refresh tool
     and never edited by hand; every name and number equals its workbook cell,

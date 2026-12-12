@@ -63,6 +63,7 @@ import RecipeSheet from './components/RecipeSheet.jsx';
 import Footer from './components/Footer.jsx';
 import ReferencesPage from './components/ReferencesPage.jsx';
 import PageError from './components/PageError.jsx';
+import SaveRefusedNotice from './components/SaveRefusedNotice.jsx';
 import { MyIngredientsContext } from './components/IngredientSearch.jsx';
 import { colors } from './components/shared/styles.js';
 
@@ -125,9 +126,16 @@ export default function App() {
   // The Cost card's figures (cost of a batch): read by no other figure.
   const cost = useMemo(() => computeCost(recipe), [recipe]);
 
-  // Autosave on every change (scope table P6: synchronous, no debounce).
+  // A save the browser refuses is shown (SR-S1, SR-S2): whether the latest
+  // save of the recipe, the brewery's figures or My ingredients was refused.
+  // Each of those saves sets it from its own result; "Not now" does not (SR-S4).
+  const [saveRefused, setSaveRefused] = useState(false);
+
+  // Autosave on every change (scope table P6: synchronous, no debounce); it
+  // runs as the page opens too, so a browser refusing writes shows it at once (SR-S3).
   useEffect(() => {
-    savePersisted(browserStorage(), { recipe, mode, proGravityUnit, temperatureUnit, proVolumeUnit, proMaltUnit });
+    const kept = savePersisted(browserStorage(), { recipe, mode, proGravityUnit, temperatureUnit, proVolumeUnit, proMaltUnit });
+    setSaveRefused(!kept);
   }, [recipe, mode, proGravityUnit, temperatureUnit, proVolumeUnit, proMaltUnit]);
 
   // A refusal message lasts until the next action: an edit, or a header action below.
@@ -212,6 +220,7 @@ export default function App() {
     const dismissed = bannerDismissalAfter(next, bannerDismissed);
     if (dismissed !== bannerDismissed) dismissBanner(dismissed);
     const kept = saveBrewery(browserStorage(), next);
+    setSaveRefused(!kept);
     setBrewery(kept ? next : { ...next, ingredients: brewery.ingredients });
     return kept;
   };
@@ -234,7 +243,9 @@ export default function App() {
       )
     )
       return;
-    setBrewery(clearBrewery(browserStorage(), brewery));
+    const cleared = clearBrewery(browserStorage(), brewery);
+    setSaveRefused(!cleared.kept);
+    setBrewery(cleared.brewery);
   };
 
   // My ingredients (MI-S2, MI-S4, MI-S5', MI-S8, YS-S2): saving a malt, hop or strain from
@@ -256,8 +267,10 @@ export default function App() {
     const base = stored.brewery ?? brewery;
     const next = { ...base, ingredients: withMyIngredient(base.ingredients, field, offer.entry) };
     if (stored.status === 'unavailable' || !saveBrewery(storage, next)) {
+      setSaveRefused(true);
       return { kept: false, message: `${name} could not be kept: this browser is not keeping this site's data, so it is not in My ingredients.` };
     }
+    setSaveRefused(false);
     setBrewery(next);
     return { kept: true, message: `Saved to My ingredients.` };
   };
@@ -396,6 +409,9 @@ export default function App() {
         onImportFile={importRecipe}
         fileMessage={fileMessage}
       />
+
+      {/* A save the browser refuses (SR-S1): under the header, on every page, until the next kept save */}
+      {saveRefused && <SaveRefusedNotice onExport={exportRecipe} />}
 
       {referencesOpen ? (
         <main style={{ maxWidth: '900px', margin: '0 auto', padding: '1rem 1.25rem' }}>

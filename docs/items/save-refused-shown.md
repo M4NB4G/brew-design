@@ -1,8 +1,10 @@
 # A save the browser refuses is shown — Tier B
 
-Status: agreed 2026-12-12 ("agree to all"), not started. Planned by the
-session that reviewed the outside review of 2026-12-11; built in run R1,
-batch R1-B1, second of its two items (docs/ROADMAP.md, Sessions).
+Status: landed 2026-12-12 in run R1, batch R1-B1, on branch
+claude/charming-babbage-cjrkgk, as "When the browser refuses to save the recipe, the brewery's figures or My ingredients, a notice stays on screen with an Export button until the next save it keeps"; agreed 2026-12-12 ("agree to
+all"). Planned by the session that reviewed the outside review of
+2026-12-11; built in run R1, batch R1-B1, second of its two items
+(docs/ROADMAP.md, Sessions).
 
 ## Why
 
@@ -73,4 +75,56 @@ unchanged byte for byte* (SR-S4).
 
 ## Builder's notes
 
-(Filled in at commit.)
+Choices the sentences did not make, as claims for the inspector:
+
+- **Where the notice sits.** Directly under the header, above the tab row
+  and the stats bar, outside the switch to the References page, so it shows
+  on every tab and on the References page alike. "Where the page error's
+  line sits" was read as "under the header": the page error's own message
+  sits below the tabs, inside the page.
+- **How it looks and reads.** The design warning's look from
+  `shared/styles.js` (`tokens.warning`: amber edge, warning text), not the
+  brewery banner's grey notice, since work is at risk. `role="alert"`, so a
+  screen reader announces it when it appears. Its Export is the header's
+  own handler (`exportRecipe`), so the file, bytes and name, is the same.
+- **One piece of state.** `saveRefused` in `App.jsx`, set from the result
+  of each save the item names: the autosave (which also runs as the page
+  opens, SR-S3), every brewery change (`changeBrewery`: a figure, "Use this
+  recipe's figures", deleting one of My ingredients, a brewery file
+  imported), "Forget my brewery figures", and saving one of My ingredients.
+- **`clearBrewery` reports whether it was kept.** It now returns
+  `{ brewery, kept }` in place of the brewery alone; App is its only caller
+  that reads the return, and no test reads it. `savePersisted` returns
+  `true`/`false` and still never throws.
+- **What counts as the browser refusing.** A write that throws, and storage
+  that cannot be reached at all (`window.localStorage` itself throws): the
+  page then opens a new recipe and shows the notice from the start. Saving
+  one of My ingredients over a stored brewery that cannot be read is refused
+  by the app, not the browser (no write is tried, MI-S8): the notice is left
+  as it was; its own line still says it could not be kept.
+- **Writes not reported**, being best-effort and not a save of the recipe,
+  the brewery or My ingredients: the banner's "Not now" (SR-S4), the
+  unreadable copy kept aside at load, the brewery's save-back after an
+  upgrade at load, and Reset's removal of the saved recipe (the autosave
+  that follows it reports).
+- **Scenarios.** The item's six, with SR-S4's split in two: *the saved
+  documents are unchanged byte for byte* and *a refused "Not now" on the
+  brewery banner shows no notice* — seven in all. Storage is a stand-in
+  whose `setItem` and `removeItem` throw while refusing, reads going on.
+- **Lint.** The test names jsdom's globals in a `/* global */` comment
+  rather than joining `eslint.config.js`'s list, to stay inside the item's
+  files.
+- **`npm run e2e` here** needs `BREW_CHROMIUM` set to the pre-installed
+  headless shell (`/opt/pw-browsers/chromium_headless_shell-1243/...`):
+  the repository's Playwright 1.56.1 looks for build 1194. An environment
+  matter, not a code one; 23/23 with it set.
+- Numbers introduced: none.
+- **Proof.** Recorded failure: 7 of 7 scenarios failed against the
+  unchanged code (no notice was ever shown). After the change: 7/7; `npm
+  test` engine 265 + 2 expected fail (267), app 447/447; build, lint and
+  e2e (23/23) pass. Far end, on the built app in Chromium: a refused edit
+  shows the notice, its Export gives the header's file byte for byte, a
+  kept save clears it, a browser with site data blocked opens with it, one
+  keeping writes opens without it; axe finds nothing in the notice.
+- **Inspection.** PASS on the first round (Opus 5.5, 2026-12-12); no FAIL
+  rounds.
